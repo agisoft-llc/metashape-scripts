@@ -18,8 +18,8 @@ import datetime as dt
 from datetime import datetime, timedelta
 
 # Checking compatibility
-compatible_major_version = "2.3"
-found_major_version = ".".join(Metashape.app.version.split('.')[:2])
+compatible_major_version = Metashape.Version(2, 4)
+found_major_version = Metashape.Version(Metashape.version.major, Metashape.version.minor)
 if found_major_version != compatible_major_version:
     raise Exception("Incompatible Metashape version: {} != {}".format(found_major_version, compatible_major_version))
 

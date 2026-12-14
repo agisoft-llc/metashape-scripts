@@ -9,6 +9,12 @@ from modules.pip_auto_install import pip_install
 pip_install("numpy")
 import numpy as np
 
+# Checking compatibility
+compatible_major_version = Metashape.Version(2, 4)
+found_major_version = Metashape.Version(Metashape.version.major, Metashape.version.minor)
+if found_major_version != compatible_major_version:
+    raise Exception("Incompatible Metashape version: {} != {}".format(found_major_version, compatible_major_version))
+
 class ExportDepthDlg(QtWidgets.QDialog):
 
     def __init__ (self, parent):
