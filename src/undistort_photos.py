@@ -2,8 +2,10 @@ import Metashape
 from PySide2 import QtGui, QtCore, QtWidgets
 
 # Checking compatibility
-if Metashape.version < Metashape.Version(2, 1) or Metashape.version >= Metashape.Version(2, 2):
-    raise Exception("Incompatible Metashape version: {}".format(Metashape.version))
+compatible_major_version = "2.3"
+found_major_version = ".".join(Metashape.app.version.split('.')[:2])
+if found_major_version != compatible_major_version:
+    raise Exception("Incompatible Metashape version: {} != {}".format(found_major_version, compatible_major_version))
 
 class UndistortPhotosDialog(QtWidgets.QDialog):
     def __init__(self, parent=None):
@@ -60,49 +62,43 @@ def undistort_photos():
 
     attached_sensors = set()
 
-    if Metashape.version >= Metashape.Version(2, 1, 2):
-        for c in chunk.cameras:
-            if c.point_cloud is None:
-                continue
+    for c in chunk.cameras:
+        if c.point_cloud is not None:
             attached_sensors.add(c.sensor)
 
-    old_calibrations = {}
+    old_calibrations = []
 
-    for s in chunk.sensors:
-        if s.film_camera:
-            continue
+    try:
+        for s in chunk.sensors:
+            if s.film_camera:
+                continue
 
-        calib = s.calibration
-        if calib.type != Metashape.Sensor.Frame:
-            continue
+            calib = s.calibration
+            if calib.type != Metashape.Sensor.Frame:
+                continue
 
-        if s in attached_sensors:
-            continue
+            if s in attached_sensors:
+                continue
 
-        user_calib = Metashape.Calibration()
-        user_calib.type = calib.type
-        user_calib.width = calib.width
-        user_calib.height = calib.height
-        user_calib.f = calib.f
-        if not center_principal_point:
-            user_calib.cx = calib.cx
-            user_calib.cy = calib.cy
-        if not square_pixels:
-            user_calib.b1 = calib.b1
+            user_calib = Metashape.Calibration()
+            user_calib.type = calib.type
+            user_calib.width = calib.width
+            user_calib.height = calib.height
+            user_calib.f = calib.f
+            if not center_principal_point:
+                user_calib.cx = calib.cx
+                user_calib.cy = calib.cy
+            if not square_pixels:
+                user_calib.b1 = calib.b1
 
-        old_calibrations[s.key] = s.user_calib
-        s.user_calib = user_calib
+            old_calibrations.append((s, s.user_calib))
+            s.user_calib = user_calib
 
-    if Metashape.version >= Metashape.Version(2, 1, 2):
         chunk.convertImages(path, use_initial_calibration = True)
-    else:
-        task = Metashape.Tasks.ConvertImages()
-        task.use_initial_calibration = True
-        task.path = path
-        task.apply(chunk)
-
-    for s in chunk.sensors:
-        s.user_calib = old_calibrations[s.key]
+    finally:
+        # Restore only modified sensors, including when undistortion fails or is cancelled
+        for sensor, calibration in old_calibrations:
+            sensor.user_calib = calibration
 
 label = "Scripts/Undistort Photos"
 Metashape.app.addMenuItem(label, undistort_photos)
